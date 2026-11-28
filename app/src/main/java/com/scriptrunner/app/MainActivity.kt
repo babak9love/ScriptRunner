@@ -552,6 +552,7 @@ class MainActivity : Activity() {
         }
 
         // files served by the script are handed to the system browser / download manager
+        webView.addJavascriptInterface(AppBridge(this, webView), "ScriptRunnerApp")
         webView.setDownloadListener { url, _, _, _, _ -> openExternal(url) }
 
         webView.webChromeClient = object : WebChromeClient() {
