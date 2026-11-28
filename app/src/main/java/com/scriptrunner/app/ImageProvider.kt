@@ -11,7 +11,8 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * Serves the one image the app puts on the clipboard (cache/clip/*), so other apps can paste it.
+ * Serves the one image the app puts on the clipboard (the cache/clip folder), so other apps
+ * can paste it.
  * Read-only; nothing else is reachable through it.
  */
 class ImageProvider : ContentProvider() {
