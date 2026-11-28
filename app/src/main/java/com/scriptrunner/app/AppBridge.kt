@@ -26,6 +26,7 @@ class AppBridge(private val context: Context, private val webView: WebView) {
     @JavascriptInterface
     fun pasteImage(origin: String, paste: Boolean) {
         main.post {
+            android.widget.Toast.makeText(context, "Reading the phone clipboard\u2026", android.widget.Toast.LENGTH_SHORT).show()
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = try { cm.primaryClip } catch (_: Exception) { null }
             val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
@@ -33,7 +34,7 @@ class AppBridge(private val context: Context, private val webView: WebView) {
                 reply(false, "There is no image in the phone clipboard. Copy an image first.")
                 return@post
             }
-            val declared = clip.description.getMimeType(0)
+            val declared = if (clip.description.mimeTypeCount > 0) clip.description.getMimeType(0) else null
             io.execute {
                 try {
                     val mime = context.contentResolver.getType(uri) ?: declared ?: ""
@@ -62,7 +63,12 @@ class AppBridge(private val context: Context, private val webView: WebView) {
                     c.outputStream.use { it.write(data) }
                     val code = c.responseCode
                     if (code in 200..299) {
-                        reply(true, if (paste) "Image pasted on the PC" else "Image is in the PC clipboard")
+                        val mode = c.inputStream.bufferedReader().use { it.readText() }.trim()
+                        reply(
+                            true,
+                            if (mode == "file") "Sent as a file (too large to paste as a picture). Paste it in a chat app or Explorer, not Paint."
+                            else if (paste) "Image pasted on the PC" else "Image is in the PC clipboard"
+                        )
                     } else {
                         val err = c.errorStream?.bufferedReader()?.use { it.readText() } ?: code.toString()
                         reply(false, "Could not send the image: " + err.take(200))
@@ -72,6 +78,80 @@ class AppBridge(private val context: Context, private val webView: WebView) {
                     reply(false, "Could not send the image: " + (e.message ?: "error"))
                 }
             }
+        }
+    }
+
+    /** Saves an image from the PC page into the phone's gallery (Pictures/PhoneKeyboard). */
+    @JavascriptInterface
+    fun saveImage(url: String, name: String) {
+        io.execute {
+            try {
+                if (android.os.Build.VERSION.SDK_INT < 29) {
+                    reply(false, "Saving needs Android 10 or newer.")
+                    return@execute
+                }
+                val data = download(url)
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PhoneKeyboard")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val cr = context.contentResolver
+                val uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri == null) {
+                    reply(false, "Could not create the file.")
+                    return@execute
+                }
+                cr.openOutputStream(uri)?.use { it.write(data) }
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                cr.update(uri, values, null, null)
+                reply(true, "Saved in Pictures/PhoneKeyboard")
+            } catch (e: Exception) {
+                reply(false, "Could not save: " + (e.message ?: "error"))
+            }
+        }
+    }
+
+    /** Puts an image from the PC page on the phone's clipboard. */
+    @JavascriptInterface
+    fun copyImage(url: String) {
+        io.execute {
+            try {
+                val data = download(url)
+                val dir = java.io.File(context.cacheDir, "clip").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val file = java.io.File(dir, "image_${System.currentTimeMillis()}.png")
+                file.writeBytes(data)
+                val uri = android.net.Uri.parse("content://${ImageProvider.AUTHORITY}/${file.name}")
+                main.post {
+                    try {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, "PC image", uri))
+                        reply(true, "Image copied to the phone clipboard")
+                    } catch (e: Exception) {
+                        reply(false, "Could not copy: " + (e.message ?: "error"))
+                    }
+                }
+            } catch (e: Exception) {
+                reply(false, "Could not copy: " + (e.message ?: "error"))
+            }
+        }
+    }
+
+    private fun download(url: String): ByteArray {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            throw IllegalArgumentException("Bad address")
+        }
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = 3000
+        c.readTimeout = 60000
+        try {
+            if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+            return c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
         }
     }
 

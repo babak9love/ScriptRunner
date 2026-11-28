@@ -53,6 +53,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Lets other apps paste the image the app copies to the clipboard -->
+        <provider
+            android:name=".ImageProvider"
+            android:authorities="com.scriptrunner.app.images"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".ScriptListReceiver"
             android:exported="false" />
