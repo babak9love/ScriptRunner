@@ -291,6 +291,10 @@ class MainActivity : Activity() {
         TermuxHelper.setCurrent(this, s)
         applyTheme(s)
         isServerReady = false
+        if (s.url != null) {
+            launchRemote(s)
+            return
+        }
         showMessage(getString(R.string.starting, s.name), true)
         if (s.keepalive) ServerKeepAliveService.start(this) else ServerKeepAliveService.stop(this)
 
@@ -310,6 +314,77 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    /** Entry with `url = ...`: open that address inside the app, no Termux involved. */
+    private fun launchRemote(s: Script) {
+        ServerKeepAliveService.stop(this)
+        val u = s.url ?: return
+        if (u.equals("auto", true)) {
+            autoRemote(s)
+            return
+        }
+        if (!u.equals("ask", true)) {
+            s.remoteUrl = TermuxHelper.normalizeUrl(u)
+            onServerUp(s)
+            return
+        }
+        askRemote(s)
+    }
+
+    /** `url = auto`: reuse the last address if it still answers, otherwise scan the local network. */
+    private fun autoRemote(s: Script) {
+        showMessage(getString(R.string.finding_pc, s.name), true)
+        executor.execute {
+            var found: String? = null
+            val saved = TermuxHelper.getRemoteUrl(this, s)
+            if (saved != null) {
+                s.remoteUrl = saved
+                if (TermuxHelper.isServerAlive(s)) found = saved
+            }
+            if (found == null) {
+                s.remoteUrl = null
+                val h = Discover.findHost(s.port, s.health)
+                if (h != null) found = "http://$h:${s.port}"
+            }
+            val result = found
+            runOnUiThread {
+                if (current?.path != s.path) return@runOnUiThread
+                if (result != null) {
+                    TermuxHelper.setRemoteUrl(this, s, result)
+                    s.remoteUrl = result
+                    onServerUp(s)
+                } else {
+                    s.remoteUrl = null
+                    Toast.makeText(this, getString(R.string.pc_not_found), Toast.LENGTH_LONG).show()
+                    askRemote(s)
+                }
+            }
+        }
+    }
+
+    private fun askRemote(s: Script) {
+        val input = android.widget.EditText(this)
+        input.setText(TermuxHelper.getRemoteUrl(this, s) ?: "")
+        input.hint = "10.222.21.132:8765"
+        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_VARIATION_URI
+        input.setSingleLine()
+        AlertDialog.Builder(this)
+            .setTitle(s.name)
+            .setMessage(getString(R.string.remote_address))
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val url = TermuxHelper.normalizeUrl(input.text.toString())
+                TermuxHelper.setRemoteUrl(this, s, url)
+                s.remoteUrl = url
+                onServerUp(s)
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
+                showMessage(getString(R.string.stopped))
+            }
+            .setOnCancelListener { showMessage(getString(R.string.stopped)) }
+            .show()
     }
 
     private fun onServerUp(s: Script) {
@@ -442,7 +517,7 @@ class MainActivity : Activity() {
                 if (isServerReady) {
                     setServerRunningUi(true)
                     val cur = current
-                    if (cur != null && url?.startsWith("http://127.0.0.1") == true) {
+                    if (cur != null && (cur.url != null || url?.startsWith("http://127.0.0.1") == true)) {
                         sampleThemeColor(cur)
                         handler.postDelayed({ sampleThemeColor(cur) }, 1500)
                     }
@@ -468,6 +543,9 @@ class MainActivity : Activity() {
                 val u = request?.url ?: return false
                 val host = u.host
                 if (host == "127.0.0.1" || host == "localhost") return false
+                val curHost = current?.takeIf { it.url != null }
+                    ?.let { Uri.parse(TermuxHelper.urlFor(it)).host }
+                if (curHost != null && host == curHost) return false
                 openExternal(u.toString())
                 return true
             }

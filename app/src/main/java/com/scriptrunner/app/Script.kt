@@ -27,8 +27,19 @@ data class Script(
     /** "#RRGGBB" navigation-bar colour; null / "auto" = take it from the page's background */
     val navBar: String? = null,
     /** "#RRGGBB" colour of the app's top strip; null / "auto" = take it from the page's background */
-    val background: String? = null
+    val background: String? = null,
+    /**
+     * Remote page instead of a Termux script: "http://192.168.1.5:8765", "10.0.0.2:8765",
+     * or "ask" to type the address each time (the last one is remembered).
+     * No Termux command is run for such an entry; the page is just opened in the app.
+     */
+    val url: String? = null
 ) {
+    /** runtime only: the address currently opened for a remote entry */
+    @Volatile
+    var remoteUrl: String? = null
+
+
     fun toJson(): String {
         val o = JSONObject()
         o.put("name", name)
@@ -45,6 +56,7 @@ data class Script(
         if (statusBar != null) o.put("status_bar", statusBar)
         if (navBar != null) o.put("nav_bar", navBar)
         if (background != null) o.put("background", background)
+        if (url != null) o.put("url", url)
         return o.toString()
     }
 
@@ -58,9 +70,13 @@ data class Script(
         }
 
         private fun fromObject(o: JSONObject): Script? {
-            val path = o.optString("path").trim()
-            if (path.isEmpty()) return null
-            val name = o.optString("name").trim().ifEmpty { path.substringAfterLast('/') }
+            val url = o.optString("url").trim().ifEmpty { null }
+            var path = o.optString("path").trim()
+            if (path.isEmpty() && url == null) return null
+            val name = o.optString("name").trim()
+                .ifEmpty { if (path.isNotEmpty()) path.substringAfterLast('/') else url!! }
+            // a remote entry has no script file; give it a unique key instead
+            if (path.isEmpty()) path = "remote:$name"
             val port = o.optInt("port", 5000)
             val interp = o.optString("interpreter").trim().ifEmpty { null }
             val wd = o.optString("workdir").trim().ifEmpty { null }
@@ -77,7 +93,8 @@ data class Script(
                 o.optBoolean("keepalive", true),
                 o.optString("status_bar").trim().ifEmpty { null },
                 o.optString("nav_bar").trim().ifEmpty { null },
-                o.optString("background").trim().ifEmpty { null }
+                o.optString("background").trim().ifEmpty { null },
+                url
             )
         }
 

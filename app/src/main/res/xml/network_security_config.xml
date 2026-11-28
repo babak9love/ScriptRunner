@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext (http) to localhost only -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">127.0.0.1</domain>
-        <domain includeSubdomains="true">localhost</domain>
-    </domain-config>
+    <!-- Cleartext (http) is allowed so the app can open pages served from a PC on the local
+         network (hotspot / Wi-Fi). Android cannot whitelist an IP range, so it is allowed globally. -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

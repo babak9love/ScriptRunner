@@ -23,6 +23,17 @@
   share_url = /?url={url}
 },
 
+# Remote page (no Termux script): opens an address from another device inside the app.
+#   url = auto                -> finds the PC on the hotspot/Wi-Fi by itself (set port = its port)
+#   url = ask                 -> asks for the address each time (last one is remembered)
+#   url = 10.222.21.132:8765  -> fixed address
+{
+  name = Phone Keyboard (PC)
+  url = auto
+  port = 8765
+  keepalive = false
+},
+
 {
   name = Audio Video Tools
   path = ~/AUDIO_VIDEO_TOOLS/app.py

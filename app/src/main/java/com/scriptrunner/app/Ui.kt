@@ -220,7 +220,9 @@ class Sheet(private val act: Activity, val c: SheetColors) {
                 ellipsize = TextUtils.TruncateAt.END
             })
             tx.addView(TextView(act).apply {
-                text = "${s.path}  ·  port ${s.port}"
+                text = s.url?.let {
+                    if (it.equals("ask", true)) "Remote  ·  asks for the address" else "Remote  ·  $it"
+                } ?: "${s.path}  ·  port ${s.port}"
                 setTextColor(c.sub)
                 textSize = 12f
                 setSingleLine()

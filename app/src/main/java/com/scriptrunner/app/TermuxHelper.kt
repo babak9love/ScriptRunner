@@ -111,7 +111,25 @@ object TermuxHelper {
         else -> p
     }
 
-    fun urlFor(s: Script) = "http://127.0.0.1:${s.port}"
+    fun urlFor(s: Script): String {
+        s.remoteUrl?.let { return it }
+        val u = s.url
+        if (u != null && !u.equals("ask", true) && !u.equals("auto", true)) return normalizeUrl(u)
+        return "http://127.0.0.1:${s.port}"
+    }
+
+    /** "10.0.0.2:8765" -> "http://10.0.0.2:8765" */
+    fun normalizeUrl(u: String): String {
+        var x = u.trim().trimEnd('/')
+        if (!x.contains("://")) x = "http://$x"
+        return x
+    }
+
+    fun getRemoteUrl(c: Context, s: Script): String? = prefs(c).getString("remote_" + s.path, null)
+
+    fun setRemoteUrl(c: Context, s: Script, url: String) {
+        prefs(c).edit().putString("remote_" + s.path, url).apply()
+    }
 
     fun isTermuxInstalled(context: Context): Boolean {
         return try {
@@ -293,9 +311,12 @@ object TermuxHelper {
         send(context, exe, args, wd)
     }
 
-    fun stopServer(context: Context, s: Script): String? = guarded(context, "stop") {
-        val pattern = expand(s.path).replace("'", "'\\''")
-        send(context, BASH, arrayOf("-c", "pkill -f -- '$pattern' || true"), HOME)
+    fun stopServer(context: Context, s: Script): String? {
+        if (s.url != null) return null   // remote page: nothing runs on this phone
+        return guarded(context, "stop") {
+            val pattern = expand(s.path).replace("'", "'\\''")
+            send(context, BASH, arrayOf("-c", "pkill -f -- '$pattern' || true"), HOME)
+        }
     }
 
     fun openTermux(context: Context) {

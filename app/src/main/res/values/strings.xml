@@ -30,6 +30,9 @@ in ~/.termux/termux.properties</string>
     <string name="starting">Starting %1$s…</string>
     <string name="switching">Switching to %1$s…</string>
     <string name="stopped">Server stopped.</string>
+    <string name="finding_pc">Looking for %1$s on the network…</string>
+    <string name="pc_not_found">Computer not found. Make sure the script is running on it, or enter the address.</string>
+    <string name="remote_address">Enter the address shown on the other device (for example 10.222.21.132:8765).</string>
     <string name="list_loaded">%1$d scripts loaded</string>
     <string name="menu_choose">Choose script…</string>
     <string name="menu_set_default">Set “%1$s” as default</string>
