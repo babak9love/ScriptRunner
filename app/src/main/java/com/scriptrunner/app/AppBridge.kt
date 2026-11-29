@@ -81,6 +81,47 @@ class AppBridge(private val context: Context, private val webView: WebView) {
         }
     }
 
+    /** Pastes the text on the phone's clipboard onto the PC (the script sets its clipboard and presses Ctrl+V). */
+    @JavascriptInterface
+    fun pasteText(origin: String) {
+        main.post {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = try { cm.primaryClip } catch (_: Exception) { null }
+            val isText = clip != null && clip.itemCount > 0 &&
+                (clip.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_PLAIN) ||
+                    clip.description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML))
+            val text = if (isText) clip!!.getItemAt(0).coerceToText(context)?.toString() else null
+            if (text.isNullOrEmpty()) {
+                reply(false, "There is no text in the phone clipboard.")
+                return@post
+            }
+            io.execute {
+                try {
+                    val base = origin.trimEnd('/')
+                    if (!base.startsWith("http://") && !base.startsWith("https://")) {
+                        reply(false, "Bad address.")
+                        return@execute
+                    }
+                    val body = JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)
+                    val c = URL("$base/paste").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.connectTimeout = 3000
+                    c.readTimeout = 15000
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    c.setFixedLengthStreamingMode(body.size)
+                    c.outputStream.use { it.write(body) }
+                    val code = c.responseCode
+                    if (code in 200..299) reply(true, "Pasted on the PC")
+                    else reply(false, "Could not paste (error $code)")
+                    c.disconnect()
+                } catch (e: Exception) {
+                    reply(false, "Could not paste: " + (e.message ?: "error"))
+                }
+            }
+        }
+    }
+
     /** Saves an image from the PC page into the phone's gallery (Pictures/PhoneKeyboard). */
     @JavascriptInterface
     fun saveImage(url: String, name: String) {

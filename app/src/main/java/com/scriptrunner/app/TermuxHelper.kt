@@ -46,6 +46,9 @@ object TermuxHelper {
 #   unfinished  true = offer to resume interrupted downloads  (optional)
 #   share_url   receives shared links, e.g. /?url={url}       (optional)
 #   keepalive   notification with a Stop button, default true; false = off (optional)
+#   url         remote page instead of a script (then path is not needed): auto = find the
+#               PC on the hotspot/Wi-Fi by itself (set port), ask = type the address,
+#               or a fixed address such as 10.222.21.132:8765   (optional)
 #   status_bar / nav_bar / background = #RRGGBB               (optional, default: auto from page)
 
 {
@@ -64,6 +67,13 @@ object TermuxHelper {
   path = ~/AUDIO_VIDEO_TOOLS/app.py
   port = 5000
   args = --no-browser
+},
+
+{
+  name = Phone Keyboard (PC)
+  url = auto
+  port = 8765
+  keepalive = false
 }"""
 
     // ---------- list result callback (filled by ScriptListReceiver) ----------
