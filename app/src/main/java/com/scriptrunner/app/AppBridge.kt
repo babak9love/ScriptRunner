@@ -24,11 +24,7 @@ class AppBridge(private val context: Context, private val webView: WebView) {
      * (the script on the PC). The result comes back through window.onAppImage(ok, message).
      */
     @JavascriptInterface
-    fun pasteImage(origin: String, paste: Boolean) = pasteImage2(origin, paste, false)
-
-    /** Same, and [attachFile] also puts the original file on the PC clipboard. */
-    @JavascriptInterface
-    fun pasteImage2(origin: String, paste: Boolean, attachFile: Boolean) {
+    fun pasteImage(origin: String, paste: Boolean) {
         main.post {
             android.widget.Toast.makeText(context, "Reading the phone clipboard\u2026", android.widget.Toast.LENGTH_SHORT).show()
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -56,7 +52,7 @@ class AppBridge(private val context: Context, private val webView: WebView) {
                         reply(false, "Bad address.")
                         return@execute
                     }
-                    val c = URL("$base/image?paste=${if (paste) 1 else 0}&file=${if (attachFile) 1 else 0}")
+                    val c = URL("$base/image?paste=${if (paste) 1 else 0}")
                         .openConnection() as HttpURLConnection
                     c.requestMethod = "POST"
                     c.doOutput = true
