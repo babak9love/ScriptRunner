@@ -3,6 +3,16 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release signing comes from environment variables (set by the GitHub workflow from repo secrets):
+// KEYSTORE_FILE, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+// If they are missing (local build, or a PR without access to secrets), the debug key is used instead.
+val ksFile: String? = System.getenv("KEYSTORE_FILE")
+val hasReleaseKey = !ksFile.isNullOrBlank() &&
+    file(ksFile).exists() &&
+    !System.getenv("KEYSTORE_PASSWORD").isNullOrEmpty() &&
+    !System.getenv("KEY_ALIAS").isNullOrEmpty() &&
+    !System.getenv("KEY_PASSWORD").isNullOrEmpty()
+
 android {
     namespace = "com.scriptrunner.app"
     compileSdk = 34
@@ -15,6 +25,17 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(ksFile!!)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -23,9 +44,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Sign with the auto-generated debug key so the APK is installable directly.
-            // For Play Store / real distribution, replace with your own keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            // Own keystore when provided; otherwise the debug key so the APK is still installable.
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
         }
     }
 
