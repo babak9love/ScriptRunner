@@ -28,7 +28,7 @@
 #   url = ask                 -> asks for the address each time (last one is remembered)
 #   url = 10.222.21.132:8765  -> fixed address
 {
-  name = Phone Keyboard (PC)
+  name = Phone Bridge (PC)
   url = auto
   port = 8765
   keepalive = false

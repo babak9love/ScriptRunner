@@ -70,7 +70,7 @@ object TermuxHelper {
 },
 
 {
-  name = Phone Keyboard (PC)
+  name = Phone Bridge (PC)
   url = auto
   port = 8765
   keepalive = false

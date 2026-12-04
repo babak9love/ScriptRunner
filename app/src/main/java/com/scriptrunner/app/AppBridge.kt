@@ -138,7 +138,7 @@ class AppBridge(private val context: Context, private val webView: WebView) {
                 val safeName = name.replace(Regex("[\\\\/:*?\"<>|\\x00]"), "_").ifBlank { "file" }
                 val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
                     .setTitle(safeName)
-                    .setDescription("PhoneKeyboard")
+                    .setDescription("PhoneBridge")
                     .setNotificationVisibility(
                         android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
