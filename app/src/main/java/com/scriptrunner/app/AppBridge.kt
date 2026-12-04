@@ -122,39 +122,6 @@ class AppBridge(private val context: Context, private val webView: WebView) {
         }
     }
 
-    /** Saves an image from the PC page into the phone's gallery (Pictures/PhoneKeyboard). */
-    @JavascriptInterface
-    fun saveImage(url: String, name: String) {
-        io.execute {
-            try {
-                if (android.os.Build.VERSION.SDK_INT < 29) {
-                    reply(false, "Saving needs Android 10 or newer.")
-                    return@execute
-                }
-                val data = download(url)
-                val values = android.content.ContentValues().apply {
-                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
-                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PhoneKeyboard")
-                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
-                }
-                val cr = context.contentResolver
-                val uri = cr.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                if (uri == null) {
-                    reply(false, "Could not create the file.")
-                    return@execute
-                }
-                cr.openOutputStream(uri)?.use { it.write(data) }
-                values.clear()
-                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
-                cr.update(uri, values, null, null)
-                reply(true, "Saved in Pictures/PhoneKeyboard")
-            } catch (e: Exception) {
-                reply(false, "Could not save: " + (e.message ?: "error"))
-            }
-        }
-    }
-
     /**
      * Saves any file from the PC page (window.ScriptRunnerApp.saveFile(url, name)) into
      * the phone's Downloads folder, using the system download manager (shows progress
