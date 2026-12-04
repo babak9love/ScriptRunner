@@ -155,6 +155,43 @@ class AppBridge(private val context: Context, private val webView: WebView) {
         }
     }
 
+    /**
+     * Saves any file from the PC page (window.ScriptRunnerApp.saveFile(url, name)) into
+     * the phone's Downloads folder, using the system download manager (shows progress
+     * and a notification). The result comes back through window.onAppImage(ok, message).
+     */
+    @JavascriptInterface
+    fun saveFile(url: String, name: String) {
+        main.post {
+            try {
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    reply(false, "Bad address.")
+                    return@post
+                }
+                val safeName = name.replace(Regex("[\\\\/:*?\"<>|\\x00]"), "_").ifBlank { "file" }
+                val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+                    .setTitle(safeName)
+                    .setDescription("PhoneKeyboard")
+                    .setNotificationVisibility(
+                        android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    // Android 10+: public Downloads folder, no storage permission needed
+                    req.setDestinationInExternalPublicDir(
+                        android.os.Environment.DIRECTORY_DOWNLOADS, safeName)
+                } else {
+                    // Older Android: app's own Downloads folder (no permission needed)
+                    req.setDestinationInExternalFilesDir(
+                        context, android.os.Environment.DIRECTORY_DOWNLOADS, safeName)
+                }
+                val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                dm.enqueue(req)
+                reply(true, "Download started: $safeName (see Downloads)")
+            } catch (e: Exception) {
+                reply(false, "Could not save: " + (e.message ?: "error"))
+            }
+        }
+    }
+
     /** Puts an image from the PC page on the phone's clipboard. */
     @JavascriptInterface
     fun copyImage(url: String) {
